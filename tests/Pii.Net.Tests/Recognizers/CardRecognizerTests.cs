@@ -1,0 +1,104 @@
+using PiiNet;
+
+namespace PiiNet.Tests.Recognizers;
+
+public sealed class CardRecognizerTests
+{
+    private static readonly PiiScanner Scanner = new(RecognizerNames.Card);
+
+    [Theory]
+    [InlineData("4111111111111111", "visa")]
+    [InlineData("4012888888881881", "visa")]
+    [InlineData("4222222222222", "visa")]
+    [InlineData("4111111111111111110", "visa")]
+    [InlineData("5500005555555559", "mastercard")]
+    [InlineData("5555555555554444", "mastercard")]
+    [InlineData("2221000000000009", "mastercard")]
+    [InlineData("378282246310005", "amex")]
+    [InlineData("371449635398431", "amex")]
+    [InlineData("6011111111111117", "discover")]
+    [InlineData("6011000990139424", "discover")]
+    [InlineData("3530111333300000", "jcb")]
+    [InlineData("3560111111111119", "jcb")]
+    public void Detects_luhn_valid_cards_and_identifies_the_network(string card, string network)
+    {
+        var match = TestSupport.AssertSingle(Scanner, $"card {card} on file", PiiType.PaymentCard);
+        Assert.Equal(card, match.Value);
+        Assert.Equal(network, match.Metadata);
+        Assert.Equal(PiiConfidence.High, match.Confidence);
+    }
+
+    [Theory]
+    [InlineData("5060990000000008")]
+    [InlineData("5078650000000008")]
+    [InlineData("6500020000000000009")]
+    public void Detects_verve_cards_including_the_prefix_block_inside_discovers_65_range(string card)
+    {
+        var match = TestSupport.AssertSingle(Scanner, $"paid with {card}", PiiType.PaymentCard);
+        Assert.Equal("verve", match.Metadata);
+        Assert.Equal(PiiConfidence.High, match.Confidence);
+    }
+
+    [Theory]
+    [InlineData("4111 1111 1111 1111")]
+    [InlineData("4111-1111-1111-1111")]
+    [InlineData("3782 822463 10005")]
+    [InlineData("5060 9900 0000 0008")]
+    public void Detects_cards_grouped_with_spaces_or_dashes(string card)
+    {
+        var match = TestSupport.AssertSingle(Scanner, $"card: {card}.", PiiType.PaymentCard);
+        Assert.Equal(card, match.Value);
+    }
+
+    [Fact]
+    public void Luhn_valid_number_outside_known_networks_matches_at_medium_confidence()
+    {
+        var match = TestSupport.AssertSingle(Scanner, "card 9999999999999995 unknown", PiiType.PaymentCard);
+        Assert.Null(match.Metadata);
+        Assert.Equal(PiiConfidence.Medium, match.Confidence);
+    }
+
+    [Theory]
+    [InlineData("4111111111111112")]
+    [InlineData("5500005555555558")]
+    [InlineData("5060990000000009")]
+    public void One_digit_off_luhn_failures_never_match(string notACard)
+    {
+        TestSupport.AssertNone(Scanner, $"card {notACard} on file");
+    }
+
+    [Fact]
+    public void Sixteen_digits_failing_luhn_never_match_unlike_regex_only_tools()
+    {
+        TestSupport.AssertNone(Scanner, "number 1234567890123456 looks like a card but is not one");
+    }
+
+    [Theory]
+    [InlineData("123456789012")]
+    [InlineData("94111111111111111120")]
+    [InlineData("4111 1111 1111 1111 1111 1111")]
+    public void Digit_runs_outside_13_to_19_digits_never_match(string run)
+    {
+        TestSupport.AssertNone(Scanner, $"ref {run} end");
+    }
+
+    [Theory]
+    [InlineData("A4111111111111111")]
+    [InlineData("4111111111111111X")]
+    [InlineData("id20264111111111111111")]
+    public void Cards_embedded_in_alphanumeric_tokens_never_match(string token)
+    {
+        TestSupport.AssertNone(Scanner, $"see {token} here");
+    }
+
+    [Fact]
+    public void Reports_correct_offsets()
+    {
+        const string Text = "old 4111111111111111 new 5500005555555559";
+        var matches = Scanner.Scan(Text);
+
+        Assert.Equal(2, matches.Count);
+        Assert.Equal(Text.IndexOf('4'), matches[0].Start);
+        Assert.Equal("5500005555555559", matches[1].Value);
+    }
+}

@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <RootNamespace>PiiNet</RootNamespace>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>Pii.Net</PackageId>
+    <Version>0.1.0</Version>
+    <Title>Pii.NET</Title>
+    <Authors>Israel Iyonsi</Authors>
+    <Copyright>Copyright (c) 2026 Israel Iyonsi</Copyright>
+    <Description>Deterministic PII detection and redaction for text leaving your perimeter: LLM prompts, logs, support tickets, exports. Finds and redacts emails, phone numbers, payment cards with Luhn validation and network identification (Visa, Mastercard, Amex, Verve, Discover, JCB), IBANs with full ISO 13616 mod-97 checksum, Nigerian NIN and BVN (context-gated), US SSNs with invalid-range rejection, IP and MAC addresses, JWTs and API keys with named provenance, and context-gated dates of birth. Four redaction modes: type-aware masking (PCI first6/last4 for cards), stable typed placeholders, salted SHA-256 pseudonymization, and reversible in-memory vault tokens. Offline, deterministic, zero external dependencies.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/IsraelIyonsi/Pii.NET</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/IsraelIyonsi/Pii.NET</PackageProjectUrl>
+    <PackageTags>pii;redaction;privacy;gdpr;ndpa;compliance;llm;data-protection;masking;detection</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>See https://github.com/IsraelIyonsi/Pii.NET/blob/main/CHANGELOG.md</PackageReleaseNotes>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0" PrivateAssets="All" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Pii.Net.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>
