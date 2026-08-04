@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Pii.Redact(text)` / `Pii.Scan(text)` one-line entry points with safe defaults (all recognizers, mask mode).
 - Fail-loud configuration: null arguments, unknown recognizer names, empty recognizer sets, and conflicting scanner options throw instead of silently scanning nothing; `Try*` variants never throw and are fuzz-tested against 1,000 deterministic hostile inputs including lone surrogates.
 - Masked output never re-triggers a recognizer, so redaction is idempotent (documented hash-mode exception inside gating contexts).
+- Known whitespace-bridging tradeoff, pinned by tests and documented in the README limitations: adjacent digit fields separated only by short whitespace (two PANs side by side, or a card followed by a CVV or reference column) merge into an over-long run and are dropped rather than misread.
 - Linear-time scanning asserted by committed tests on a realistic 10 MB document (~0.5 s in Release) and on hostile corpora: dotted digit runs, date-dense text, and secret-dense text.
 - Zero runtime dependencies; built entirely on the in-box BCL.
 - SourceLink (GitHub), deterministic CI builds, and `.snupkg` symbol packages.

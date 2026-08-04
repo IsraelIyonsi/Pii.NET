@@ -142,4 +142,11 @@ public sealed class CardRecognizerTests
     {
         TestSupport.AssertNone(Scanner, "cards 4111111111111111 5500005555555559 end");
     }
+
+    [Fact]
+    public void Card_followed_by_bridged_digit_noise_merges_and_is_dropped_documented_tradeoff()
+    {
+        TestSupport.AssertNone(Scanner, "card 4111111111111111  1234 end");
+        TestSupport.AssertNone(Scanner, "card 4111111111111111\t9999 end");
+    }
 }
