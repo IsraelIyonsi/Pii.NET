@@ -23,8 +23,11 @@ public enum RedactionMode
     Hash,
 
     /// <summary>
-    /// Reversible tokenization: matches become <c>&lt;TYPE:n&gt;</c> tokens and the returned
-    /// <see cref="PiiVault"/> maps each token back to the original for later restoration.
+    /// Reversible tokenization: matches become <c>&lt;TYPE:n:nonce&gt;</c> tokens and the
+    /// returned <see cref="PiiVault"/> maps each token back to the original for later
+    /// restoration. The six-hex-character nonce is generated per call from a cryptographic
+    /// source, so token-shaped text already present in the input (accidental or planted)
+    /// never collides with generated tokens; vault tokens are therefore not deterministic.
     /// </summary>
     Vault,
 }

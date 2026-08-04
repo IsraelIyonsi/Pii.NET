@@ -2,13 +2,21 @@ namespace PiiNet;
 
 /// <summary>
 /// The reversible side of <see cref="RedactionMode.Vault"/> redaction: a map from each
-/// <c>&lt;TYPE:n&gt;</c> token to the original value it replaced.
+/// <c>&lt;TYPE:n:nonce&gt;</c> token to the original value it replaced.
 /// </summary>
 /// <remarks>
+/// <para>
+/// The nonce is six lowercase hex characters drawn from a cryptographic source once per
+/// redaction call, so input that already contains token-shaped text such as
+/// <c>&lt;CARD:1&gt;</c> can never collide with generated tokens; <see cref="Restore"/>
+/// replaces exact nonce-bearing tokens only and leaves such literals untouched.
+/// </para>
+/// <para>
 /// The vault lives in memory only and is never persisted by this library. It contains the
 /// original PII in clear text: whoever holds the vault can undo the redaction, so treat it
 /// with the same care as the unredacted input. Persistence, encryption, and retention are
 /// deliberately the caller's responsibility.
+/// </para>
 /// </remarks>
 public sealed class PiiVault
 {

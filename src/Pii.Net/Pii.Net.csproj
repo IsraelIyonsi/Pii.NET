@@ -42,6 +42,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The assembly is intentionally unsigned (no strong name), so InternalsVisibleTo needs no public key. -->
     <InternalsVisibleTo Include="Pii.Net.Tests" />
   </ItemGroup>
 

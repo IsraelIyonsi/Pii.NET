@@ -8,7 +8,7 @@ namespace PiiNet.Internal;
 /// </summary>
 internal static class Placeholders
 {
-    private const string UnknownNetwork = "card";
+    private const string UnknownNetwork = "unknown";
     private const int CardLastDigits = 4;
 
     internal static string For(PiiMatch match) => match.Type switch

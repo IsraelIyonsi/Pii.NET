@@ -13,13 +13,15 @@ public static class PiiRedactor
     /// <param name="options">Redaction options; null uses the defaults (mask mode, all recognizers).</param>
     /// <returns>The redacted text, the matches, and in vault mode the restoration vault.</returns>
     /// <exception cref="ArgumentNullException">When <paramref name="text"/> is null.</exception>
-    /// <exception cref="ArgumentException">When the options name an unknown recognizer or an empty recognizer set.</exception>
+    /// <exception cref="ArgumentException">
+    /// When the options name an unknown recognizer, an empty recognizer set, or set both
+    /// <see cref="RedactionOptions.Scanner"/> and <see cref="RedactionOptions.Recognizers"/>.
+    /// </exception>
     public static RedactionResult Redact(string text, RedactionOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         options ??= RedactionOptions.Default;
-        var scanner = options.Recognizers is null ? DefaultScanner : new PiiScanner([.. options.Recognizers]);
-        var matches = scanner.Scan(text);
+        var matches = ResolveScanner(options).Scan(text);
 
         Dictionary<string, string>? vaultEntries = options.Mode == RedactionMode.Vault ? [] : null;
         if (matches.Count == 0)
@@ -27,19 +29,37 @@ public static class PiiRedactor
             return new RedactionResult(text, matches, vaultEntries is null ? null : new PiiVault(vaultEntries));
         }
 
+        var nonce = vaultEntries is null ? null : VaultNonce.Create();
         var builder = new StringBuilder(text.Length);
         var cursor = 0;
         var ordinal = 0;
         foreach (var match in matches)
         {
             builder.Append(text, cursor, match.Start - cursor);
-            builder.Append(Replacement(match, options, vaultEntries, ref ordinal));
+            builder.Append(Replacement(match, options, vaultEntries, nonce, ref ordinal));
             cursor = match.End;
         }
 
         builder.Append(text, cursor, text.Length - cursor);
         return new RedactionResult(
             builder.ToString(), matches, vaultEntries is null ? null : new PiiVault(vaultEntries));
+    }
+
+    private static PiiScanner ResolveScanner(RedactionOptions options)
+    {
+        if (options.Scanner is not null && options.Recognizers is not null)
+        {
+            throw new ArgumentException(
+                "Set either Scanner or Recognizers, not both; the scanner already defines its recognizers.",
+                nameof(options));
+        }
+
+        if (options.Scanner is not null)
+        {
+            return options.Scanner;
+        }
+
+        return options.Recognizers is null ? DefaultScanner : new PiiScanner([.. options.Recognizers]);
     }
 
     /// <summary>Redacts without throwing: null input or invalid options yield false.</summary>
@@ -73,7 +93,7 @@ public static class PiiRedactor
     }
 
     private static string Replacement(
-        PiiMatch match, RedactionOptions options, Dictionary<string, string>? vaultEntries, ref int ordinal)
+        PiiMatch match, RedactionOptions options, Dictionary<string, string>? vaultEntries, string? nonce, ref int ordinal)
     {
         switch (options.Mode)
         {
@@ -85,7 +105,7 @@ public static class PiiRedactor
                 return Hasher.Hash(match.Value, options);
             case RedactionMode.Vault:
                 ordinal++;
-                var token = $"<{TypeTokens.For(match.Type)}:{ordinal}>";
+                var token = $"<{TypeTokens.For(match.Type)}:{ordinal}:{nonce}>";
                 vaultEntries![token] = match.Value;
                 return token;
             default:

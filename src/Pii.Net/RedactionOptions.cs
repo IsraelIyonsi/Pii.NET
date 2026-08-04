@@ -19,9 +19,16 @@ public sealed class RedactionOptions
     /// <summary>
     /// The recognizer names to scan with (see <see cref="RecognizerNames"/>), or null for all.
     /// An empty set or an unknown name throws when redacting: a silently empty scan is the
-    /// worst possible failure for a redaction library.
+    /// worst possible failure for a redaction library. Mutually exclusive with <see cref="Scanner"/>.
     /// </summary>
     public IReadOnlyList<string>? Recognizers { get; init; }
+
+    /// <summary>
+    /// A fully configured scanner to redact with, including custom <see cref="IPiiRecognizer"/>
+    /// implementations, which then reach every redaction mode. Null uses the built-in scanner.
+    /// Mutually exclusive with <see cref="Recognizers"/>: setting both throws when redacting.
+    /// </summary>
+    public PiiScanner? Scanner { get; init; }
 
     /// <summary>
     /// In mask mode, keep the first six and last four card digits (PCI DSS 3.4 style).
@@ -45,6 +52,12 @@ public sealed class RedactionOptions
     /// In hash mode, the number of hex characters kept from the SHA-256 digest,
     /// between <see cref="MinHashLength"/> and <see cref="MaxHashLength"/>. Defaults to 64.
     /// </summary>
+    /// <remarks>
+    /// The range check runs in the property initializer, so an out-of-range value fails at
+    /// construction time. This includes configuration binding: a binder that sets init
+    /// properties (for example <c>Microsoft.Extensions.Configuration</c>) surfaces the
+    /// <see cref="ArgumentOutOfRangeException"/> during binding, not later during redaction.
+    /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">When set outside the allowed range.</exception>
     public int HashLength
     {

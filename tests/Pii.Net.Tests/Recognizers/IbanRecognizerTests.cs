@@ -62,10 +62,21 @@ public sealed class IbanRecognizerTests
         TestSupport.AssertNone(Scanner, "transfer to ZZ82WEST12345698765432 today");
     }
 
-    [Fact]
-    public void Rejects_lowercase_ibans()
+    [Theory]
+    [InlineData("gb82west12345698765432")]
+    [InlineData("gb82 west 1234 5698 7654 32")]
+    [InlineData("Gb82West12345698765432")]
+    public void Detects_lowercase_and_mixed_case_ibans_humans_type_them(string iban)
     {
-        TestSupport.AssertNone(Scanner, "transfer to gb82west12345698765432 today");
+        var match = TestSupport.AssertSingle(Scanner, $"transfer to {iban} today", PiiType.Iban);
+        Assert.Equal(iban, match.Value);
+        Assert.Equal("GB", match.Metadata);
+    }
+
+    [Fact]
+    public void Lowercase_prose_that_is_not_an_iban_still_never_matches()
+    {
+        TestSupport.AssertNone(Scanner, "it19 is not an iban and neither is de89 in this sentence");
     }
 
     [Fact]

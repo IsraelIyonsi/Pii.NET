@@ -95,11 +95,13 @@ public sealed class SupportTicketTests
         var result = PiiRedactor.Redact(Ticket, new RedactionOptions { Mode = RedactionMode.Vault });
 
         Assert.Equal(5, result.Vault!.Count);
-        Assert.Contains("<EMAIL:1>", result.Text, StringComparison.Ordinal);
-        Assert.Contains("<CARD:2>", result.Text, StringComparison.Ordinal);
-        Assert.Contains("<BVN:3>", result.Text, StringComparison.Ordinal);
-        Assert.Contains("<SECRET:4>", result.Text, StringComparison.Ordinal);
-        Assert.Contains("<IP:5>", result.Text, StringComparison.Ordinal);
+        var nonceMatch = System.Text.RegularExpressions.Regex.Match(result.Text, "<EMAIL:1:([0-9a-f]{6})>");
+        Assert.True(nonceMatch.Success, "expected a nonce-bearing <EMAIL:1:nonce> token");
+        var nonce = nonceMatch.Groups[1].Value;
+        Assert.Contains($"<CARD:2:{nonce}>", result.Text, StringComparison.Ordinal);
+        Assert.Contains($"<BVN:3:{nonce}>", result.Text, StringComparison.Ordinal);
+        Assert.Contains($"<SECRET:4:{nonce}>", result.Text, StringComparison.Ordinal);
+        Assert.Contains($"<IP:5:{nonce}>", result.Text, StringComparison.Ordinal);
         Assert.Equal(Ticket, result.Vault.Restore(result.Text));
     }
 

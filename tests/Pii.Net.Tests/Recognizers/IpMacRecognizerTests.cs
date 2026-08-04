@@ -13,12 +13,30 @@ public sealed class IpMacRecognizerTests
     [InlineData("255.255.255.255")]
     [InlineData("0.0.0.0")]
     [InlineData("197.210.64.12")]
-    public void Detects_valid_ipv4_addresses(string ip)
+    public void Detects_ipv4_at_high_confidence_when_ip_context_is_nearby(string ip)
     {
-        var match = TestSupport.AssertSingle(IpScanner, $"from {ip} today", PiiType.IpAddress);
+        var match = TestSupport.AssertSingle(IpScanner, $"client ip {ip} today", PiiType.IpAddress);
         Assert.Equal(ip, match.Value);
         Assert.Equal("v4", match.Metadata);
         Assert.Equal(PiiConfidence.High, match.Confidence);
+    }
+
+    [Theory]
+    [InlineData("from 192.168.0.1 today")]
+    [InlineData("value 8.8.8.8 seen")]
+    public void Bare_ipv4_without_context_is_demoted_to_medium_confidence(string text)
+    {
+        var match = TestSupport.AssertSingle(IpScanner, text, PiiType.IpAddress);
+        Assert.Equal("v4", match.Metadata);
+        Assert.Equal(PiiConfidence.Medium, match.Confidence);
+    }
+
+    [Fact]
+    public void Version_strings_are_structurally_ambiguous_and_match_only_at_medium()
+    {
+        var match = TestSupport.AssertSingle(IpScanner, "building app v1.2.3.4 for release", PiiType.IpAddress);
+        Assert.Equal("1.2.3.4", match.Value);
+        Assert.Equal(PiiConfidence.Medium, match.Confidence);
     }
 
     [Fact]
@@ -26,6 +44,7 @@ public sealed class IpMacRecognizerTests
     {
         var match = TestSupport.AssertSingle(IpScanner, "the server is at 10.0.0.5.", PiiType.IpAddress);
         Assert.Equal("10.0.0.5", match.Value);
+        Assert.Equal(PiiConfidence.High, match.Confidence);
     }
 
     [Theory]

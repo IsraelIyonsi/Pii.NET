@@ -3,9 +3,11 @@ using PiiNet.Internal;
 namespace PiiNet.Recognizers;
 
 /// <summary>
-/// IBAN detection with full ISO 13616 validation: two uppercase country letters, two check
-/// digits, the exact BBAN length for that country (compact or grouped with single spaces),
-/// and the mod-97 checksum. Unknown countries, wrong lengths, and failed checksums never match.
+/// IBAN detection with full ISO 13616 validation: two country letters, two check digits, the
+/// exact BBAN length for that country (compact or grouped with single spaces), and the mod-97
+/// checksum. Case is normalized before validation because humans type IBANs in lowercase; the
+/// checksum keeps lowercase prose from matching. Unknown countries, wrong lengths, and failed
+/// checksums never match.
 /// </summary>
 internal sealed class IbanRecognizer : IPiiRecognizer
 {
@@ -17,10 +19,10 @@ internal sealed class IbanRecognizer : IPiiRecognizer
         var i = 0;
         while (i < text.Length)
         {
-            if (!char.IsAsciiLetterUpper(text[i])
+            if (!char.IsAsciiLetter(text[i])
                 || (i > 0 && char.IsLetterOrDigit(text[i - 1]))
                 || i + IbanRegistry.CountryAndCheckDigitLength > text.Length
-                || !char.IsAsciiLetterUpper(text[i + 1])
+                || !char.IsAsciiLetter(text[i + 1])
                 || !char.IsAsciiDigit(text[i + 2])
                 || !char.IsAsciiDigit(text[i + 3]))
             {
@@ -28,7 +30,8 @@ internal sealed class IbanRecognizer : IPiiRecognizer
                 continue;
             }
 
-            if (!IbanRegistry.TryGetExpectedLength(text[i], text[i + 1], out var expectedLength))
+            if (!IbanRegistry.TryGetExpectedLength(
+                char.ToUpperInvariant(text[i]), char.ToUpperInvariant(text[i + 1]), out var expectedLength))
             {
                 i++;
                 continue;
@@ -59,15 +62,15 @@ internal sealed class IbanRecognizer : IPiiRecognizer
         while (j < text.Length && taken < expectedLength)
         {
             var ch = text[j];
-            if (char.IsAsciiLetterUpper(ch) || char.IsAsciiDigit(ch))
+            if (char.IsAsciiLetter(ch) || char.IsAsciiDigit(ch))
             {
-                builder[taken++] = ch;
+                builder[taken++] = char.ToUpperInvariant(ch);
                 j++;
             }
             else if (ch == ' '
                 && taken > 0
                 && j + 1 < text.Length
-                && (char.IsAsciiLetterUpper(text[j + 1]) || char.IsAsciiDigit(text[j + 1])))
+                && (char.IsAsciiLetter(text[j + 1]) || char.IsAsciiDigit(text[j + 1])))
             {
                 j++;
             }

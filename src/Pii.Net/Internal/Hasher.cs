@@ -12,8 +12,8 @@ internal static class Hasher
     internal static string Hash(string value, RedactionOptions options)
     {
         var payload = options.HashSalt is null ? value : options.HashSalt + value;
-        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(payload));
-        var hex = Convert.ToHexString(digest).ToLowerInvariant();
-        return options.HashLength >= hex.Length ? hex : hex[..options.HashLength];
+        Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(Encoding.UTF8.GetBytes(payload), digest);
+        return HexFormat.ToLowerHex(digest, options.HashLength);
     }
 }

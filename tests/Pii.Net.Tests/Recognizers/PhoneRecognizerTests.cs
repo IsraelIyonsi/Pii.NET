@@ -78,6 +78,30 @@ public sealed class PhoneRecognizerTests
         TestSupport.AssertNone(Scanner, "call (0803 123 4567x now");
     }
 
+    [Theory]
+    [InlineData("backup on 1990 05 12 confirmed")]
+    [InlineData("released 2026 12 05")]
+    [InlineData("archived 2026 1 2 3")]
+    public void Year_led_space_separated_date_shapes_are_rejected(string text)
+    {
+        TestSupport.AssertNone(Scanner, text);
+    }
+
+    [Theory]
+    [InlineData("meeting 04 08 2026 14:30 sharp")]
+    [InlineData("stamp 12 05 2026 09:15")]
+    public void Candidates_immediately_followed_by_a_time_pattern_are_rejected(string text)
+    {
+        TestSupport.AssertNone(Scanner, text);
+    }
+
+    [Fact]
+    public void A_time_suffix_further_away_does_not_reject_a_real_phone()
+    {
+        var match = TestSupport.AssertSingle(Scanner, "call 0803-123-4567 at 14:30", PiiType.Phone);
+        Assert.Equal("0803-123-4567", match.Value);
+    }
+
     [Fact]
     public void Reports_correct_offsets()
     {

@@ -36,13 +36,20 @@ internal static class Base64Url
             padded[i] = Padding;
         }
 
-        var buffer = new byte[paddedLength];
-        if (!Convert.TryFromBase64Chars(padded, buffer, out var written))
+        var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(paddedLength);
+        try
         {
-            return false;
-        }
+            if (!Convert.TryFromBase64Chars(padded, buffer, out var written))
+            {
+                return false;
+            }
 
-        bytes = buffer.AsSpan(0, written).ToArray();
-        return true;
+            bytes = buffer.AsSpan(0, written).ToArray();
+            return true;
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 }

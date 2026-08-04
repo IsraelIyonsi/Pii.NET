@@ -101,4 +101,45 @@ public sealed class CardRecognizerTests
         Assert.Equal(Text.IndexOf('4'), matches[0].Start);
         Assert.Equal("5500005555555559", matches[1].Value);
     }
+
+    [Theory]
+    [InlineData("4111  1111  1111  1111")]
+    [InlineData("4111\t1111\t1111\t1111")]
+    [InlineData("4111 1111 1111\n1111")]
+    [InlineData("4111 1111 1111\r\n1111")]
+    public void Whitespace_bridged_cards_do_not_leak(string card)
+    {
+        var match = TestSupport.AssertSingle(Scanner, $"card is {card} thanks", PiiType.PaymentCard);
+        Assert.Equal(card, match.Value);
+        Assert.Equal("visa", match.Metadata);
+    }
+
+    [Fact]
+    public void Bare_line_wrapped_card_halves_are_bridged_into_one_card()
+    {
+        var match = TestSupport.AssertSingle(Scanner, "Card number: 41111111\n11111111 exp 12/27", PiiType.PaymentCard);
+        Assert.Equal("41111111\n11111111", match.Value);
+    }
+
+    [Fact]
+    public void Full_scan_of_a_line_wrapped_card_reports_the_card_not_a_phone()
+    {
+        var matches = new PiiScanner().Scan("card is 4111 1111 1111\n1111 thanks");
+
+        var match = Assert.Single(matches);
+        Assert.Equal(PiiType.PaymentCard, match.Type);
+        Assert.Equal("4111 1111 1111\n1111", match.Value);
+    }
+
+    [Fact]
+    public void Three_or_more_whitespace_characters_break_the_run()
+    {
+        TestSupport.AssertNone(Scanner, "card is 4111   1111   1111   1111 thanks");
+    }
+
+    [Fact]
+    public void Two_adjacent_space_separated_cards_merge_and_are_dropped_documented_tradeoff()
+    {
+        TestSupport.AssertNone(Scanner, "cards 4111111111111111 5500005555555559 end");
+    }
 }

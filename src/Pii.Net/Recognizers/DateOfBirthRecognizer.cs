@@ -26,17 +26,17 @@ internal sealed partial class DateOfBirthRecognizer : IPiiRecognizer
 
     public IReadOnlyList<PiiMatch> Detect(string text)
     {
-        List<PiiMatch>? matches = null;
+        var accumulator = new DisjointMatchAccumulator();
 
-        CollectIso(text, ref matches);
-        CollectNumeric(text, ref matches);
-        CollectMonthName(DayMonthNamePattern(), dayGroup: 1, yearGroup: 3, text, ref matches);
-        CollectMonthName(MonthNameDayPattern(), dayGroup: 2, yearGroup: 3, text, ref matches);
+        CollectIso(text, accumulator);
+        CollectNumeric(text, accumulator);
+        CollectMonthName(DayMonthNamePattern(), dayGroup: 1, yearGroup: 3, text, accumulator);
+        CollectMonthName(MonthNameDayPattern(), dayGroup: 2, yearGroup: 3, text, accumulator);
 
-        return matches ?? (IReadOnlyList<PiiMatch>)[];
+        return accumulator.ToMatches();
     }
 
-    private static void CollectIso(string text, ref List<PiiMatch>? matches)
+    private static void CollectIso(string text, DisjointMatchAccumulator accumulator)
     {
         foreach (Match match in IsoPattern().Matches(text))
         {
@@ -47,12 +47,14 @@ internal sealed partial class DateOfBirthRecognizer : IPiiRecognizer
                 && month is >= MinMonth and <= MaxMonth
                 && day is >= MinDay and <= MaxDay)
             {
-                Add(text, match.Index, match.Length, match.Value, ref matches);
+                Add(text, match.Index, match.Length, match.Value, accumulator);
             }
         }
+
+        accumulator.CompleteRound();
     }
 
-    private static void CollectNumeric(string text, ref List<PiiMatch>? matches)
+    private static void CollectNumeric(string text, DisjointMatchAccumulator accumulator)
     {
         foreach (Match match in NumericPattern().Matches(text))
         {
@@ -68,12 +70,15 @@ internal sealed partial class DateOfBirthRecognizer : IPiiRecognizer
                 && second > 0;
             if (plausibleYear && plausibleDayMonth)
             {
-                Add(text, match.Index, match.Length, match.Value, ref matches);
+                Add(text, match.Index, match.Length, match.Value, accumulator);
             }
         }
+
+        accumulator.CompleteRound();
     }
 
-    private static void CollectMonthName(Regex pattern, int dayGroup, int yearGroup, string text, ref List<PiiMatch>? matches)
+    private static void CollectMonthName(
+        Regex pattern, int dayGroup, int yearGroup, string text, DisjointMatchAccumulator accumulator)
     {
         foreach (Match match in pattern.Matches(text))
         {
@@ -81,31 +86,26 @@ internal sealed partial class DateOfBirthRecognizer : IPiiRecognizer
             var year = ParseGroup(match, yearGroup);
             if (day is >= MinDay and <= MaxDay && year is >= MinPlausibleYear and <= MaxPlausibleYear)
             {
-                Add(text, match.Index, match.Length, match.Value, ref matches);
+                Add(text, match.Index, match.Length, match.Value, accumulator);
             }
         }
+
+        accumulator.CompleteRound();
     }
 
-    private static void Add(string text, int start, int length, string value, ref List<PiiMatch>? matches)
+    private static void Add(string text, int start, int length, string value, DisjointMatchAccumulator accumulator)
     {
         if (!ContextGate.HasKeyword(text, start, length, ContextKeywords))
         {
             return;
         }
 
-        if (matches is not null)
+        if (accumulator.OverlapsAccepted(start, start + length))
         {
-            foreach (var existing in matches)
-            {
-                if (start < existing.End && existing.Start < start + length)
-                {
-                    return;
-                }
-            }
+            return;
         }
 
-        matches ??= [];
-        matches.Add(new PiiMatch(PiiType.DateOfBirth, start, length, value, PiiConfidence.Medium));
+        accumulator.AddToRound(new PiiMatch(PiiType.DateOfBirth, start, length, value, PiiConfidence.Medium));
     }
 
     private static int ParseGroup(Match match, int group) =>

@@ -63,4 +63,26 @@ public sealed class EmailRecognizerTests
         var match = TestSupport.AssertSingle(Scanner, "Write to john@example.com.", PiiType.Email);
         Assert.Equal("john@example.com", match.Value);
     }
+
+    [Fact]
+    public void Local_part_at_the_rfc_5321_limit_of_64_characters_is_detected()
+    {
+        var local = new string('a', 64);
+        var match = TestSupport.AssertSingle(Scanner, $"mail {local}@example.com now", PiiType.Email);
+        Assert.Equal($"{local}@example.com", match.Value);
+    }
+
+    [Fact]
+    public void Local_part_over_64_characters_is_invalid_per_rfc_5321_and_never_matches()
+    {
+        var local = new string('a', 65);
+        TestSupport.AssertNone(Scanner, $"mail {local}@example.com now");
+    }
+
+    [Fact]
+    public void Domain_over_255_characters_is_invalid_per_rfc_5321_and_never_matches()
+    {
+        var longDomain = string.Join('.', Enumerable.Repeat(new string('d', 60), 5)) + ".com";
+        TestSupport.AssertNone(Scanner, $"mail john@{longDomain} now");
+    }
 }

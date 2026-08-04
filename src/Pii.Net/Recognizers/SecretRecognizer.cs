@@ -25,16 +25,16 @@ internal sealed partial class SecretRecognizer : IPiiRecognizer
 
     public IReadOnlyList<PiiMatch> Detect(string text)
     {
-        List<PiiMatch>? matches = null;
+        var accumulator = new DisjointMatchAccumulator();
 
-        Collect(JwtPattern(), text, JwtProvenance, PiiConfidence.High, IsJwtWithDecodableHeader, ref matches);
-        Collect(AwsPattern(), text, AwsAccessKeyProvenance, PiiConfidence.High, validator: null, ref matches);
-        Collect(GitHubPattern(), text, GitHubTokenProvenance, PiiConfidence.High, validator: null, ref matches);
-        Collect(SlackPattern(), text, SlackTokenProvenance, PiiConfidence.High, validator: null, ref matches);
-        Collect(OpenAiPattern(), text, OpenAiKeyProvenance, PiiConfidence.High, validator: null, ref matches);
-        CollectBearer(text, ref matches);
+        Collect(JwtPattern(), text, JwtProvenance, PiiConfidence.High, IsJwtWithDecodableHeader, accumulator);
+        Collect(AwsPattern(), text, AwsAccessKeyProvenance, PiiConfidence.High, validator: null, accumulator);
+        Collect(GitHubPattern(), text, GitHubTokenProvenance, PiiConfidence.High, validator: null, accumulator);
+        Collect(SlackPattern(), text, SlackTokenProvenance, PiiConfidence.High, validator: null, accumulator);
+        Collect(OpenAiPattern(), text, OpenAiKeyProvenance, PiiConfidence.High, validator: null, accumulator);
+        CollectBearer(text, accumulator);
 
-        return matches ?? (IReadOnlyList<PiiMatch>)[];
+        return accumulator.ToMatches();
     }
 
     private static void Collect(
@@ -43,7 +43,7 @@ internal sealed partial class SecretRecognizer : IPiiRecognizer
         string provenance,
         PiiConfidence confidence,
         Func<string, bool>? validator,
-        ref List<PiiMatch>? matches)
+        DisjointMatchAccumulator accumulator)
     {
         foreach (Match match in pattern.Matches(text))
         {
@@ -52,17 +52,19 @@ internal sealed partial class SecretRecognizer : IPiiRecognizer
                 continue;
             }
 
-            if (Overlaps(matches, match.Index, match.Length))
+            if (accumulator.OverlapsAccepted(match.Index, match.Index + match.Length))
             {
                 continue;
             }
 
-            matches ??= [];
-            matches.Add(new PiiMatch(PiiType.Secret, match.Index, match.Length, match.Value, confidence, provenance));
+            accumulator.AddToRound(
+                new PiiMatch(PiiType.Secret, match.Index, match.Length, match.Value, confidence, provenance));
         }
+
+        accumulator.CompleteRound();
     }
 
-    private void CollectBearer(string text, ref List<PiiMatch>? matches)
+    private static void CollectBearer(string text, DisjointMatchAccumulator accumulator)
     {
         foreach (Match match in BearerPattern().Matches(text))
         {
@@ -78,34 +80,16 @@ internal sealed partial class SecretRecognizer : IPiiRecognizer
                 continue;
             }
 
-            if (Overlaps(matches, token.Index, length))
+            if (accumulator.OverlapsAccepted(token.Index, token.Index + length))
             {
                 continue;
             }
 
-            matches ??= [];
-            matches.Add(new PiiMatch(
+            accumulator.AddToRound(new PiiMatch(
                 PiiType.Secret, token.Index, length, token.Value[..length], PiiConfidence.Medium, BearerTokenProvenance));
         }
-    }
 
-    private static bool Overlaps(List<PiiMatch>? matches, int start, int length)
-    {
-        if (matches is null)
-        {
-            return false;
-        }
-
-        var end = start + length;
-        foreach (var existing in matches)
-        {
-            if (start < existing.End && existing.Start < end)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        accumulator.CompleteRound();
     }
 
     private static bool ContainsAsciiDigit(ReadOnlySpan<char> value)

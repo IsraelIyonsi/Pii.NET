@@ -1,19 +1,25 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text.RegularExpressions;
+using PiiNet.Internal;
 
 namespace PiiNet.Recognizers;
 
 /// <summary>
 /// IP address detection. IPv4 is matched with per-octet range validation (0-255, no leading
-/// zeros) and version-string guards, so <c>1.2.3.4.5</c> never matches. IPv6 is pragmatic:
-/// colon-hex candidates are verified with the framework parser, so times and MAC addresses
-/// never slip through, but unusual textual forms may be missed.
+/// zeros) and version-string guards, so <c>1.2.3.4.5</c> never matches; a four-part dotted
+/// quad is still structurally identical to a version number, so IPv4 is high confidence only
+/// when network context (ip, host, server, ...) appears nearby and medium otherwise. IPv6 is
+/// pragmatic: colon-hex candidates are verified with the framework parser, so times and MAC
+/// addresses never slip through, but unusual textual forms may be missed.
 /// </summary>
 internal sealed partial class IpAddressRecognizer : IPiiRecognizer
 {
     private const string V4Metadata = "v4";
     private const string V6Metadata = "v6";
+
+    private static readonly string[] ContextKeywords =
+        ["ip", "ipv4", "ipv6", "address", "addr", "host", "server", "gateway", "dns", "client", "peer"];
 
     public string Name => RecognizerNames.Ip;
 
@@ -52,9 +58,12 @@ internal sealed partial class IpAddressRecognizer : IPiiRecognizer
                 continue;
             }
 
+            var confidence = ContextGate.HasKeyword(text, match.Index, match.Length, ContextKeywords)
+                ? PiiConfidence.High
+                : PiiConfidence.Medium;
             matches ??= [];
             matches.Add(new PiiMatch(
-                PiiType.IpAddress, match.Index, match.Length, match.Value, PiiConfidence.High, V4Metadata));
+                PiiType.IpAddress, match.Index, match.Length, match.Value, confidence, V4Metadata));
         }
 
         return matches ?? (IReadOnlyList<PiiMatch>)[];

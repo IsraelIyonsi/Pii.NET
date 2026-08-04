@@ -10,7 +10,7 @@ public sealed class PlaceholderTests
     [InlineData("pay with 4111111111111111 now", "pay with <CARD:visa:1111> now")]
     [InlineData("pay with 5060990000000008 now", "pay with <CARD:verve:0008> now")]
     [InlineData("pay with 378282246310005 now", "pay with <CARD:amex:0005> now")]
-    [InlineData("pay with 9999999999999995 now", "pay with <CARD:card:9995> now")]
+    [InlineData("pay with 9999999999999995 now", "pay with <CARD:unknown:9995> now")]
     public void Card_placeholders_carry_network_and_last_four(string text, string expected)
     {
         Assert.Equal(expected, PiiRedactor.Redact(text, Options).Text);

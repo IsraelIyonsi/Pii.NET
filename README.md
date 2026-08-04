@@ -25,13 +25,13 @@ dotnet add package Pii.Net
 | Recognizer | Name | Validation | Confidence |
 |---|---|---|---|
 | Email addresses | `email` | RFC-pragmatic structure | High |
-| Phone numbers | `phone` | E.164 or formatted, 8-15 digits, digit-run guards | High (`+`), Medium (formatted) |
-| Payment cards | `card` | **Luhn checksum**, 13-19 digits, network identification: Visa, Mastercard, Amex, **Verve**, Discover, JCB | High (known network), Medium |
-| IBAN | `iban` | **ISO 13616 mod-97 checksum** plus exact per-country length | High |
+| Phone numbers | `phone` | E.164 or formatted, 8-15 digits, digit-run guards, date/SSN/time shapes rejected | High (`+`), Medium (formatted) |
+| Payment cards | `card` | **Luhn checksum**, 13-19 digits, groups joined by dashes or short whitespace bridges (double spaces, tabs, line wraps), network identification: Visa, Mastercard, Amex, **Verve**, Discover, JCB | High (known network), Medium |
+| IBAN | `iban` | **ISO 13616 mod-97 checksum** plus exact per-country length; case-normalized, so lowercase IBANs match | High |
 | Nigerian NIN | `nin` | 11 digits, context-gated (`nin`, `national id`, ...) | Medium |
 | Nigerian BVN | `bvn` | 11 digits, context-gated (`bvn`, `bank verification`) | Medium |
 | US SSN | `ssn` | AAA-GG-SSSS with never-issued ranges rejected (000, 666, 900+, group 00, serial 0000) | Medium |
-| IP addresses | `ip` | v4 with octet range validation; v6 verified by the framework parser | High (v4), Medium (v6) |
+| IP addresses | `ip` | v4 with octet range validation; v6 verified by the framework parser | High (v4 near `ip`/`host`/`server` context), Medium (bare v4, v6) |
 | MAC addresses | `mac` | Six hex pairs, uniform separator, boundary guards | High |
 | Secrets | `secret` | JWT (header base64url-decodes to a JSON object with `alg`), API keys with named provenance (`sk-`, `AKIA`, `ghp_`, `xoxb-`), bearer tokens | High, Medium (bearer) |
 | Dates of birth | `dob` | Date shapes gated on context (`dob`, `born`, `birth`, ...); a date alone is not PII | Medium |
@@ -94,7 +94,7 @@ Console.WriteLine(Pii.Redact("card 4111 1111 1111 1111, ssn 123-45-6789, call +2
 
 ### Placeholder
 
-Stable typed tokens. The shapes are a documented contract: `<EMAIL>`, `<PHONE>`, `<CARD:network:last4>`, `<IBAN:CC>`, `<NIN>`, `<BVN>`, `<SSN>`, `<IP:v4|v6>`, `<MAC>`, `<SECRET:provenance>`, `<DOB>`.
+Stable typed tokens. The shapes are a documented contract: `<EMAIL>`, `<PHONE>`, `<CARD:network:last4>`, `<IBAN:CC>`, `<NIN>`, `<BVN>`, `<SSN>`, `<IP:v4|v6>`, `<MAC>`, `<SECRET:provenance>`, `<DOB>`. A Luhn-valid card outside the known network tables uses the sentinel network `unknown`, as in `<CARD:unknown:9995>`.
 
 ```csharp
 using PiiNet;
@@ -127,9 +127,11 @@ using PiiNet;
 
 var result = PiiRedactor.Redact("mail chidi@example.com about card 4111111111111111",
     new RedactionOptions { Mode = RedactionMode.Vault });
-Console.WriteLine(result.Text);                        // mail <EMAIL:1> about card <CARD:2>
+Console.WriteLine(result.Text);                        // mail <EMAIL:1:a3f2b9> about card <CARD:2:a3f2b9> (nonce varies per call)
 Console.WriteLine(result.Vault!.Restore(result.Text)); // the original text, exactly
 ```
+
+Vault tokens have the shape `<TYPE:n:nonce>`: `n` is the match ordinal and the nonce is six lowercase hex characters generated once per redaction call from a cryptographic source (`RandomNumberGenerator`). The nonce exists because input text can already contain token-shaped strings like `<CARD:1>`, accidentally or planted by an attacker who wants restoration to write PII where it never was; `Restore` replaces exact nonce-bearing tokens only, so such literals pass through untouched. The consequence is that vault tokens, unlike everything else in this library, are **not deterministic** across calls.
 
 Send the redacted text to the model, then `vault.Restore(modelResponse)` re-inserts the originals into whatever the model echoed back. **Security caveat**: the vault is in-memory only and holds the original PII in clear text. Whoever holds the vault can undo the redaction. Persistence, encryption, and retention are deliberately yours.
 
@@ -140,9 +142,10 @@ Send the redacted text to the model, then `vault.Restore(modelResponse)` re-inse
 | `Pii.Scan(text)` / `Pii.Redact(text)` | Safe defaults: all recognizers, mask mode |
 | `new PiiScanner(names...)` / `.Scan(text)` | Configurable subset; unknown or empty set throws |
 | `PiiRedactor.Redact(text, options)` | Full control: mode, recognizers, mask/hash options |
+| `RedactionOptions.Scanner` | A fully configured `PiiScanner` (including custom `IPiiRecognizer` implementations) that then drives every redaction mode; mutually exclusive with `Recognizers` |
 | `Pii.TryScan` / `Pii.TryRedact` / `PiiScanner.TryScan` / `PiiRedactor.TryRedact` | Never throw, fuzz-tested; null in, `false` out |
 
-Null arguments to non-`Try` methods throw `ArgumentNullException`; configuration errors throw `ArgumentException` immediately, never degrade to a no-op scan.
+Null arguments to non-`Try` methods throw `ArgumentNullException`; configuration errors (unknown recognizer name, empty recognizer set, `Scanner` and `Recognizers` both set) throw `ArgumentException` immediately, never degrade to a no-op scan.
 
 ## Compliance framing
 
@@ -153,19 +156,25 @@ Pii.NET is an engineering control, not a compliance certification. It helps you 
 Read this before you ship.
 
 - **No names, no addresses, no NER.** Deterministic structure and checksums only. "My name is Chidi Okafor and I live at 14 Marina Road" passes through untouched.
-- **Phone detection trades recall for precision.** Bare unformatted digit runs (`07032050662`) are not matched, because they are indistinguishable from invoice numbers; a number only matches with a leading `+` or internal formatting. Formatted runs that are not phone numbers (`1234-5678`) can still match. Both tradeoffs are deliberate and tested.
-- **Context gating is a heuristic.** NIN, BVN, and dates of birth only match near a keyword (40-character window). An identifier without its keyword is missed; eleven digits near the word "bvn" that are not a BVN are matched.
+- **Phone detection trades recall for precision.** Bare unformatted digit runs (`07032050662`) are not matched, because they are indistinguishable from invoice numbers; a number only matches with a leading `+` or internal formatting, and date shapes, SSN shapes, and candidates directly followed by a `:mm` time are rejected. Formatted runs that are not phone numbers (`1234-5678`) can still match. On business documents dense with reference numbers, consider acting only on `High` confidence phone matches (the ones with a `+` country code).
+- **The Luhn checksum filters, it does not identify.** About 10% of random digit runs of a given length pass Luhn, and EAN/GTIN barcode numbers use the same check digit algorithm, so a 13-digit EAN-13 can validate as a card-shaped number. On inventory-heavy text, filter matches to known networks (`match.Metadata is not null`) instead of accepting the medium-confidence unknown-network matches.
+- **Two card numbers separated by a single space merge and drop.** Whitespace bridging (which catches double-spaced and line-wrapped cards) means `4111111111111111 5500005555555559` reads as one 32-digit run, which is outside 13-19 digits and matches nothing. This is pinned by a test; put a non-whitespace delimiter between adjacent PANs or scan them line by line.
+- **A bare dotted quad is structurally identical to a version number.** `1.2.3.4` in "app v1.2.3.4" and a real IP address cannot be told apart by shape, so bare IPv4 is medium confidence (high needs nearby `ip`/`host`/`server`-style context). For CI output, dependency reports, and changelogs, either disable the `ip` recognizer or act only on `High`.
+- **Context gating is a heuristic.** NIN, BVN, dates of birth, and IPv4 confidence use a keyword window (40 characters). An identifier without its keyword is missed; eleven digits near the word "bvn" that are not a BVN are matched.
 - **Redaction is idempotent by construction** (masked output never re-triggers a recognizer), with one documented exception: in hash mode, a hex digest that lands in a live gating context (right after the word `Bearer`, for example) can be re-detected as a token.
+- **Vault tokens are not deterministic.** Every other output of this library is a pure function of its input; vault tokens embed a per-call cryptographic nonce (see the vault section) precisely so that they cannot be predicted or planted.
 - **Offsets are UTF-16 code units** into the original string, the same units `string.Substring` uses. Emoji and RTL neighborhoods are covered by tests.
 - **IPv6 is pragmatic.** Candidates are verified with the framework parser, so times and MAC addresses never match, but exotic textual forms may be missed.
 - The scanner is culture-independent and ASCII-focused; fullwidth digits and other exotic Unicode digit shapes are not treated as digits.
 
 ## Performance
 
-Measured by the committed linearity test (`tests/Pii.Net.Tests/Performance/LinearityTests.cs`, Release, .NET 8), scanning a realistic mixed document with all recognizers enabled:
+Scanning is linear in input size on both realistic and hostile corpora. That claim is scoped to what the committed tests actually assert (Release, .NET 8; each test pins a doubling ratio under 3x and an absolute ceiling, so a quadratic regression fails CI):
 
-- 10 MB: ~0.5 s and ~160,000 matches, linear in input size (5 MB takes ~0.23 s)
-- The test asserts the doubling ratio stays under 3x and pins an absolute ceiling, so a quadratic regression fails CI.
+- Realistic mixed document, all recognizers (`LinearityTests`): 10 MB in ~0.5 s with ~160,000 matches; 5 MB in ~0.23 s.
+- Hostile corpora (`HostileCorpusLinearityTests`): dotted digit runs (`1.2.3.` repeated, the email backtracking corpus) ~0.2 s for 2 MB; date-dense text (a birthdate every 15 characters) ~0.4 s for 2 MB; secret-dense text ~0.13 s for 2 MB.
+
+The numbers are indicative for one machine; the linearity assertions are the contract.
 
 ## Roadmap
 

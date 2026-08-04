@@ -4,14 +4,19 @@ namespace PiiNet.Recognizers;
 /// Phone number detection: E.164 (<c>+2347032050662</c>) and common formatted variants with
 /// spaces, dashes, and parentheses. Bare unformatted digit runs are deliberately not matched
 /// (they are usually invoice or reference numbers); a candidate needs a leading <c>+</c> or at
-/// least one separator, 8 to 15 digits in total, and dash-separated date shapes
-/// (12-05-1990, 1990-05-12) and the US SSN shape (AAA-GG-SSSS) are rejected.
+/// least one separator and 8 to 15 digits in total. Rejected as non-phones: dash-separated
+/// date shapes (12-05-1990, 1990-05-12), the US SSN shape (AAA-GG-SSSS), space-separated
+/// shapes led by a 4-digit year (1990 05 12), and candidates immediately followed by a
+/// <c>:mm</c> time pattern (04 08 2026 14:30).
 /// </summary>
 internal sealed class PhoneRecognizer : IPiiRecognizer
 {
     internal const int MinDigits = 8;
     internal const int MaxDigits = 15;
-    private const int CountryCodeMaxDigits = 3;
+    private const int YearGroupLength = 4;
+    private const int MinPlausibleYear = 1900;
+    private const int MaxPlausibleYear = 2099;
+    private const int MaxDateLikeGroupLength = 2;
     private const string E164Metadata = "e164";
     private const string FormattedMetadata = "formatted";
 
@@ -44,7 +49,9 @@ internal sealed class PhoneRecognizer : IPiiRecognizer
                 && digitCount is >= MinDigits and <= MaxDigits
                 && (hasPlus || hasSeparator)
                 && (end >= text.Length || !char.IsLetterOrDigit(text[end]))
-                && !LooksLikeDateOrSsn(text.AsSpan(i, end - i));
+                && !LooksLikeDateOrSsn(text.AsSpan(i, end - i))
+                && !(!hasPlus && LooksLikeYearLedDate(text.AsSpan(i, end - i)))
+                && !IsFollowedByTimePattern(text, end);
 
             if (valid)
             {
@@ -165,5 +172,62 @@ internal sealed class PhoneRecognizer : IPiiRecognizer
         var isoOrder = partLengths[0] == 4 && partLengths[1] == 2 && lengthOfPart == 2;
         var ssnShape = partLengths[0] == 3 && partLengths[1] == 2 && lengthOfPart == 4;
         return dayMonthYear || isoOrder || ssnShape;
+    }
+
+    private static bool LooksLikeYearLedDate(ReadOnlySpan<char> candidate)
+    {
+        var groupIndex = 0;
+        var groupLength = 0;
+        var firstGroupValue = 0;
+        foreach (var ch in candidate)
+        {
+            if (char.IsAsciiDigit(ch))
+            {
+                groupLength++;
+                if (groupIndex == 0)
+                {
+                    firstGroupValue = firstGroupValue * 10 + (ch - '0');
+                }
+
+                if (groupIndex == 0 && groupLength > YearGroupLength)
+                {
+                    return false;
+                }
+
+                if (groupIndex > 0 && groupLength > MaxDateLikeGroupLength)
+                {
+                    return false;
+                }
+            }
+            else if (ch is ' ' or '-')
+            {
+                if (groupIndex == 0 && groupLength != YearGroupLength)
+                {
+                    return false;
+                }
+
+                groupIndex++;
+                groupLength = 0;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        return groupIndex >= 1
+            && firstGroupValue is >= MinPlausibleYear and <= MaxPlausibleYear;
+    }
+
+    private static bool IsFollowedByTimePattern(string text, int end)
+    {
+        if (end + 3 > text.Length || text[end] != ':')
+        {
+            return false;
+        }
+
+        var minutes = char.IsAsciiDigit(text[end + 1]) && char.IsAsciiDigit(text[end + 2]);
+        var followedByMoreDigits = end + 3 < text.Length && char.IsAsciiDigit(text[end + 3]);
+        return minutes && !followedByMoreDigits;
     }
 }
