@@ -17,7 +17,7 @@ Pii.NET is deterministic: it finds PII that has **structure and checksums**, and
 ## Install
 
 ```
-dotnet add package Pii.Net
+dotnet add package PiiNet
 ```
 
 ## Recognizers

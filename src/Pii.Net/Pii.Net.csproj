@@ -11,8 +11,8 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <PackageId>Pii.Net</PackageId>
-    <Version>0.1.1</Version>
+    <PackageId>PiiNet</PackageId>
+    <Version>0.1.2</Version>
     <Title>Pii.NET</Title>
     <Authors>Israel Iyonsi</Authors>
     <Copyright>Copyright (c) 2026 Israel Iyonsi</Copyright>

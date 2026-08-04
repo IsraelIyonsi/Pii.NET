@@ -5,7 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.1] - 2026-08-04
+## [0.1.2] - 2026-08-04
+
+First published release. Ships as package id PiiNet: the Pii.Net id is blocked on NuGet.org by a previously deleted package, and versions 0.1.0 and 0.1.1 were never published.
 
 ### Added
 
