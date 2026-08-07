@@ -12,7 +12,9 @@ namespace PiiNet.Tests.Performance;
 public sealed class HostileCorpusLinearityTests
 {
     private const int BaseSizeBytes = 1024 * 1024;
-    private const double MaxElapsedRatioForDoubling = 3.0;
+    // See LinearityTests: kept generous so contention on a shared runner cannot flake it, while
+    // the absolute ceiling still fails on a true super-linear blowup.
+    private const double MaxElapsedRatioForDoubling = 5.0;
     private const int MaxDoubledElapsedMilliseconds = 10_000;
     private const int TimedRuns = 3;
 

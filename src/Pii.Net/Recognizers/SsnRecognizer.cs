@@ -39,6 +39,9 @@ internal sealed partial class SsnRecognizer : IPiiRecognizer
         return matches ?? (IReadOnlyList<PiiMatch>)[];
     }
 
-    [GeneratedRegex(@"(?<![0-9\-])([0-9]{3})-([0-9]{2})-([0-9]{4})(?![0-9\-])")]
+    [GeneratedRegex(
+        @"(?<![0-9\-])([0-9]{3})-([0-9]{2})-([0-9]{4})(?![0-9\-])",
+        RegexOptions.None,
+        Internal.RegexDefaults.MatchTimeoutMilliseconds)]
     private static partial Regex Pattern();
 }

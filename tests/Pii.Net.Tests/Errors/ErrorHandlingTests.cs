@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using PiiNet;
 
 namespace PiiNet.Tests.Errors;
@@ -49,10 +50,33 @@ public sealed class ErrorHandlingTests
         Assert.Empty(matches);
     }
 
+    [Fact]
+    public void A_match_timeout_never_fails_open_by_returning_the_unredacted_text()
+    {
+        const string Secret = "card 4111111111111111 leaks if we fail open";
+        var scanner = new PiiScanner([new TimingOutRecognizer()]);
+        var options = new RedactionOptions { Scanner = scanner };
+
+        // Fail loud: the timeout propagates rather than being swallowed.
+        Assert.Throws<RegexMatchTimeoutException>(() => PiiRedactor.Redact(Secret, options));
+
+        // Fail safe: the Try* path reports failure and never hands back the original text.
+        Assert.False(PiiRedactor.TryRedact(Secret, options, out var result));
+        Assert.Null(result);
+    }
+
     private sealed class ThrowingRecognizer : IPiiRecognizer
     {
         public string Name => "boom";
 
         public IReadOnlyList<PiiMatch> Detect(string text) => throw new InvalidOperationException("boom");
+    }
+
+    private sealed class TimingOutRecognizer : IPiiRecognizer
+    {
+        public string Name => "timeout";
+
+        public IReadOnlyList<PiiMatch> Detect(string text) =>
+            throw new RegexMatchTimeoutException(text, string.Empty, TimeSpan.Zero);
     }
 }

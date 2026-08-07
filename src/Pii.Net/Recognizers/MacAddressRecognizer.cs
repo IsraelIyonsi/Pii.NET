@@ -23,6 +23,8 @@ internal sealed partial class MacAddressRecognizer : IPiiRecognizer
     }
 
     [GeneratedRegex(
-        @"(?<![0-9A-Fa-f])(?<![0-9A-Fa-f][:\-])[0-9A-Fa-f]{2}([:\-])(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}(?![0-9A-Fa-f])(?![:\-][0-9A-Fa-f])")]
+        @"(?<![0-9A-Fa-f])(?<![0-9A-Fa-f][:\-])[0-9A-Fa-f]{2}([:\-])(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}(?![0-9A-Fa-f])(?![:\-][0-9A-Fa-f])",
+        RegexOptions.None,
+        Internal.RegexDefaults.MatchTimeoutMilliseconds)]
     private static partial Regex Pattern();
 }

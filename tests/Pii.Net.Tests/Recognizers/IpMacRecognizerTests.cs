@@ -70,12 +70,25 @@ public sealed class IpMacRecognizerTests
     [InlineData("2001:db8::1")]
     [InlineData("::1")]
     [InlineData("fe80::a1b2:c3d4")]
+    [InlineData("::")]
+    [InlineData("fe80::")]
+    [InlineData("2001:db8:0:0:0:0:0:1")]
+    [InlineData("2606:4700:4700::1111")]
+    [InlineData("::ffff:1.2.3.4")]
     public void Detects_ipv6_addresses(string ip)
     {
         var match = TestSupport.AssertSingle(IpScanner, $"host {ip} responded", PiiType.IpAddress);
         Assert.Equal(ip, match.Value);
         Assert.Equal("v6", match.Metadata);
         Assert.Equal(PiiConfidence.Medium, match.Confidence);
+    }
+
+    [Fact]
+    public void Detects_an_ipv6_address_glued_to_a_following_hostname_label()
+    {
+        var match = TestSupport.AssertSingle(IpScanner, "endpoint fe80::1.example responded", PiiType.IpAddress);
+        Assert.Equal("fe80::1", match.Value);
+        Assert.Equal("v6", match.Metadata);
     }
 
     [Fact]

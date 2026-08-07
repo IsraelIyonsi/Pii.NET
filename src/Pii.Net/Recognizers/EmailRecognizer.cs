@@ -32,6 +32,9 @@ internal sealed partial class EmailRecognizer : IPiiRecognizer
         return matches ?? (IReadOnlyList<PiiMatch>)[];
     }
 
-    [GeneratedRegex(@"(?<![A-Za-z0-9_%+\-@])[A-Za-z0-9_][A-Za-z0-9_.%+\-]{0,63}@(?:[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}(?![A-Za-z0-9\-])")]
+    [GeneratedRegex(
+        @"(?<![A-Za-z0-9_%+\-@])[A-Za-z0-9_][A-Za-z0-9_.%+\-]{0,63}@(?:[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}(?![A-Za-z0-9\-])",
+        RegexOptions.None,
+        Internal.RegexDefaults.MatchTimeoutMilliseconds)]
     private static partial Regex Pattern();
 }

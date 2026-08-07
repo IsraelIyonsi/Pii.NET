@@ -111,10 +111,16 @@ internal sealed partial class DateOfBirthRecognizer : IPiiRecognizer
     private static int ParseGroup(Match match, int group) =>
         int.Parse(match.Groups[group].ValueSpan, CultureInfo.InvariantCulture);
 
-    [GeneratedRegex(@"(?<![0-9])([0-9]{4})-([0-9]{2})-([0-9]{2})(?![0-9])")]
+    [GeneratedRegex(
+        @"(?<![0-9])([0-9]{4})-([0-9]{2})-([0-9]{2})(?![0-9])",
+        RegexOptions.None,
+        RegexDefaults.MatchTimeoutMilliseconds)]
     private static partial Regex IsoPattern();
 
-    [GeneratedRegex(@"(?<![0-9])([0-9]{1,2})([/\-.])([0-9]{1,2})\2([0-9]{4}|[0-9]{2})(?![0-9])")]
+    [GeneratedRegex(
+        @"(?<![0-9])([0-9]{1,2})([/\-.])([0-9]{1,2})\2([0-9]{4}|[0-9]{2})(?![0-9])",
+        RegexOptions.None,
+        RegexDefaults.MatchTimeoutMilliseconds)]
     private static partial Regex NumericPattern();
 
     private const string MonthNameAlternation =
@@ -122,11 +128,13 @@ internal sealed partial class DateOfBirthRecognizer : IPiiRecognizer
 
     [GeneratedRegex(
         @"(?<![A-Za-z0-9])([0-9]{1,2})(?:st|nd|rd|th)?[ ]+(" + MonthNameAlternation + @")[.,]?[ ]+([0-9]{4})(?![0-9])",
-        RegexOptions.IgnoreCase)]
+        RegexOptions.IgnoreCase,
+        RegexDefaults.MatchTimeoutMilliseconds)]
     private static partial Regex DayMonthNamePattern();
 
     [GeneratedRegex(
         @"(?<![A-Za-z0-9])(" + MonthNameAlternation + @")[ ]+([0-9]{1,2})(?:st|nd|rd|th)?,?[ ]+([0-9]{4})(?![0-9])",
-        RegexOptions.IgnoreCase)]
+        RegexOptions.IgnoreCase,
+        RegexDefaults.MatchTimeoutMilliseconds)]
     private static partial Regex MonthNameDayPattern();
 }

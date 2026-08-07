@@ -76,8 +76,15 @@ public sealed class CardRecognizerTests
     [Theory]
     [InlineData("123456789012")]
     [InlineData("94111111111111111120")]
-    [InlineData("4111 1111 1111 1111 1111 1111")]
-    public void Digit_runs_outside_13_to_19_digits_never_match(string run)
+    public void Contiguous_digit_runs_outside_13_to_19_digits_never_match(string run)
+    {
+        TestSupport.AssertNone(Scanner, $"ref {run} end");
+    }
+
+    [Theory]
+    [InlineData("4111111111111111234567")]
+    [InlineData("2004111111111111111000")]
+    public void A_luhn_valid_window_inside_a_longer_contiguous_run_is_never_extracted(string run)
     {
         TestSupport.AssertNone(Scanner, $"ref {run} end");
     }
@@ -138,15 +145,46 @@ public sealed class CardRecognizerTests
     }
 
     [Fact]
-    public void Two_adjacent_space_separated_cards_merge_and_are_dropped_documented_tradeoff()
+    public void Two_adjacent_space_separated_cards_are_both_redacted()
     {
-        TestSupport.AssertNone(Scanner, "cards 4111111111111111 5500005555555559 end");
+        var matches = Scanner.Scan("cards 4111111111111111 5500005555555559 end");
+
+        Assert.Equal(2, matches.Count);
+        Assert.Equal("4111111111111111", matches[0].Value);
+        Assert.Equal("5500005555555559", matches[1].Value);
+    }
+
+    [Theory]
+    [InlineData("Paid with 4111111111111111 200 naira", "4111111111111111")]
+    [InlineData("4111 1111 1111 1111 200", "4111 1111 1111 1111")]
+    [InlineData("4111111111111111\n200", "4111111111111111")]
+    [InlineData("card 4111111111111111  1234 end", "4111111111111111")]
+    [InlineData("card 4111111111111111\t9999 end", "4111111111111111")]
+    public void Card_followed_by_whitespace_and_more_digits_still_redacts_the_pan(string text, string pan)
+    {
+        var match = TestSupport.AssertSingle(Scanner, text, PiiType.PaymentCard);
+        Assert.Equal(pan, match.Value);
+        Assert.Equal("visa", match.Metadata);
     }
 
     [Fact]
-    public void Card_followed_by_bridged_digit_noise_merges_and_is_dropped_documented_tradeoff()
+    public void The_trailing_amount_after_a_pan_is_left_intact()
     {
-        TestSupport.AssertNone(Scanner, "card 4111111111111111  1234 end");
-        TestSupport.AssertNone(Scanner, "card 4111111111111111\t9999 end");
+        var result = PiiRedactor.Redact("Paid with 4111111111111111 200 naira");
+
+        Assert.Equal("Paid with 411111******1111 200 naira", result.Text);
+    }
+
+    [Fact]
+    public void A_leading_luhn_valid_card_in_a_grouped_run_is_redacted()
+    {
+        var match = TestSupport.AssertSingle(Scanner, "4111 1111 1111 1111 1111 1111", PiiType.PaymentCard);
+        Assert.Equal("4111 1111 1111 1111", match.Value);
+    }
+
+    [Fact]
+    public void Short_trailing_digit_groups_that_are_not_cards_are_not_reported()
+    {
+        TestSupport.AssertNone(Scanner, "amount 4111111111111112 200 ngn");
     }
 }

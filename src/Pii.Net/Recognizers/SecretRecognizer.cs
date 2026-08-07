@@ -117,21 +117,39 @@ internal sealed partial class SecretRecognizer : IPiiRecognizer
         return header.StartsWith('{') && header.Contains(JwtHeaderAlgMarker, StringComparison.Ordinal);
     }
 
-    [GeneratedRegex(@"(?<![A-Za-z0-9_\-.])eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(?![A-Za-z0-9_-])")]
+    [GeneratedRegex(
+        @"(?<![A-Za-z0-9_\-.])eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(?![A-Za-z0-9_-])",
+        RegexOptions.None,
+        RegexDefaults.MatchTimeoutMilliseconds)]
     private static partial Regex JwtPattern();
 
-    [GeneratedRegex(@"(?<![A-Za-z0-9])AKIA[0-9A-Z]{16}(?![A-Za-z0-9])")]
+    [GeneratedRegex(
+        @"(?<![A-Za-z0-9])AKIA[0-9A-Z]{16}(?![A-Za-z0-9])",
+        RegexOptions.None,
+        RegexDefaults.MatchTimeoutMilliseconds)]
     private static partial Regex AwsPattern();
 
-    [GeneratedRegex(@"(?<![A-Za-z0-9_])gh[pousr]_[A-Za-z0-9]{36,251}(?![A-Za-z0-9])")]
+    [GeneratedRegex(
+        @"(?<![A-Za-z0-9_])gh[pousr]_[A-Za-z0-9]{36,251}(?![A-Za-z0-9])",
+        RegexOptions.None,
+        RegexDefaults.MatchTimeoutMilliseconds)]
     private static partial Regex GitHubPattern();
 
-    [GeneratedRegex(@"(?<![A-Za-z0-9])xox[baprs]-[A-Za-z0-9\-]{10,48}(?![A-Za-z0-9\-])")]
+    [GeneratedRegex(
+        @"(?<![A-Za-z0-9])xox[baprs]-[A-Za-z0-9\-]{10,48}(?![A-Za-z0-9\-])",
+        RegexOptions.None,
+        RegexDefaults.MatchTimeoutMilliseconds)]
     private static partial Regex SlackPattern();
 
-    [GeneratedRegex(@"(?<![A-Za-z0-9_\-])sk-[A-Za-z0-9_\-]{20,}(?![A-Za-z0-9_\-])")]
+    [GeneratedRegex(
+        @"(?<![A-Za-z0-9_\-])sk-[A-Za-z0-9_\-]{20,}(?![A-Za-z0-9_\-])",
+        RegexOptions.None,
+        RegexDefaults.MatchTimeoutMilliseconds)]
     private static partial Regex OpenAiPattern();
 
-    [GeneratedRegex(@"(?<![A-Za-z0-9])[Bb]earer[ \t]+([A-Za-z0-9._\-+/~]{16,}={0,2})")]
+    [GeneratedRegex(
+        @"(?<![A-Za-z0-9])[Bb]earer[ \t]+([A-Za-z0-9._\-+/~]{16,}={0,2})",
+        RegexOptions.None,
+        RegexDefaults.MatchTimeoutMilliseconds)]
     private static partial Regex BearerPattern();
 }
